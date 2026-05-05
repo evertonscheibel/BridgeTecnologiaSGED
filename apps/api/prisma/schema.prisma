@@ -1,0 +1,98 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum DocType {
+  ASO
+  EXAME
+  FICHA_EPI
+  ADVERTENCIA
+  CONTRATO
+  TERMO_INTERNO
+}
+
+enum DocStatus {
+  PENDING
+  SIGNED
+  ARCHIVED
+  CANCELLED
+}
+
+model Role {
+  id          String   @id @default(uuid())
+  name        String   @unique
+  permissions Json
+  users       User[]
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+}
+
+model User {
+  id           String       @id @default(uuid())
+  email        String       @unique
+  password     String
+  name         String
+  cpf          String       @unique
+  registration String       @unique
+  facialId     String?
+  roleId       String
+  role         Role         @relation(fields: [roleId], references: [id])
+  documents    Document[]   @relation("EmployeeDocuments")
+  createdDocs  Document[]   @relation("CreatedBy")
+  signatures   Signature[]
+  auditLogs    AuditTrail[]
+  createdAt    DateTime     @default(now())
+  updatedAt    DateTime     @updatedAt
+}
+
+model Document {
+  id          String      @id @default(uuid())
+  title       String
+  description String?
+  type        DocType
+  status      DocStatus   @default(PENDING)
+  bucketPath  String
+  employeeId  String
+  employee    User        @relation("EmployeeDocuments", fields: [employeeId], references: [id])
+  creatorId   String
+  creator     User        @relation("CreatedBy", fields: [creatorId], references: [id])
+  signatures  Signature[]
+  createdAt   DateTime    @default(now())
+  updatedAt   DateTime    @updatedAt
+}
+
+model Signature {
+  id         String   @id @default(uuid())
+  documentId String
+  document   Document @relation(fields: [documentId], references: [id])
+  signerId   String
+  signer     User     @relation(fields: [signerId], references: [id])
+  hash       String
+  authScore  Float?
+  ipAddress  String?
+  userAgent  String?
+  createdAt  DateTime @default(now())
+}
+
+model AuditTrail {
+  id           String   @id @default(uuid())
+  userId       String
+  user         User     @relation(fields: [userId], references: [id])
+  action       String
+  target       String
+  targetId     String?
+  oldValue     Json?
+  newValue     Json?
+  previousHash String?
+  currentHash  String
+  ipAddress    String?
+  createdAt    DateTime @default(now())
+}

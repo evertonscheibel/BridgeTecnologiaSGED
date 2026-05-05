@@ -1,0 +1,174 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model Profile {
+  id          String   @id @default(uuid())
+  name        String   @unique // Admin, RH, SESMT, Ambulatório, Jurídico, Gestor
+  description String?
+  users       User[]
+  createdAt   DateTime @default(now()) @map("created_at")
+
+  @@map("profiles")
+}
+
+model User {
+  id           String      @id @default(uuid())
+  name         String
+  email        String      @unique
+  passwordHash String      @map("password_hash")
+  profileId    String      @map("profile_id")
+  profile      Profile     @relation(fields: [profileId], references: [id])
+  active       Boolean     @default(true)
+  auditLogs    AuditLog[]
+  createdAt    DateTime    @default(now()) @map("created_at")
+
+  @@map("users")
+}
+
+model Department {
+  id        String     @id @default(uuid())
+  name      String     @unique
+  employees Employee[]
+
+  @@map("departments")
+}
+
+model Employee {
+  id                String             @id @default(uuid())
+  fullName          String             @map("full_name")
+  cpf               String             @unique
+  registration      String             @unique // Matrícula
+  departmentId      String             @map("department_id")
+  department        Department         @relation(fields: [departmentId], references: [id])
+  active            Boolean            @default(true)
+  pin               String             @default("1234") // Added for electronic signature
+  documents         Document[]
+  signatureSessions SignatureSession[]
+  biometricEvents   BiometricEvent[]
+  createdAt         DateTime           @default(now()) @map("created_at")
+
+  @@map("employees")
+}
+
+model DocumentType {
+  id              String     @id @default(uuid())
+  name            String     @unique // ASO, EPI, etc.
+  category        String?
+  sensitivityLevel Int       @default(1) @map("sensitivity_level")
+  signatureLevel   Int       @default(1) @map("signature_level")
+  retentionYears   Int       @default(20) @map("retention_years")
+  active          Boolean    @default(true)
+  documents       Document[]
+
+  @@map("document_types")
+}
+
+model Document {
+  id             String            @id @default(uuid())
+  employeeId     String            @map("employee_id")
+  employee       Employee          @relation(fields: [employeeId], references: [id])
+  documentTypeId String            @map("document_type_id")
+  documentType   DocumentType      @relation(fields: [documentTypeId], references: [id])
+  title          String
+  status         String            @default("PENDING") // PENDING, SIGNED, ARCHIVED
+  createdBy      String            @map("created_by")
+  versions       DocumentVersion[]
+  createdAt      DateTime          @default(now()) @map("created_at")
+
+  @@map("documents")
+}
+
+model DocumentVersion {
+  id               String             @id @default(uuid())
+  documentId       String             @map("document_id")
+  document         Document           @relation(fields: [documentId], references: [id])
+  versionNumber    Int                @map("version_number")
+  filePath         String             @map("file_path")
+  fileHash         String             @map("file_hash")
+  mimeType         String             @map("mime_type")
+  isSigned         Boolean            @default(false) @map("is_signed")
+  signatureSessions SignatureSession[]
+  createdAt         DateTime           @default(now()) @map("created_at")
+
+  @@map("document_versions")
+}
+
+model SignatureSession {
+  id                String          @id @default(uuid())
+  employeeId        String          @map("employee_id")
+  employee          Employee        @relation(fields: [employeeId], references: [id])
+  documentVersionId String          @map("document_version_id")
+  documentVersion   DocumentVersion @relation(fields: [documentVersionId], references: [id])
+  authMethod        String          @map("auth_method") // FACIAL, PIN, etc.
+  deviceId          String?         @map("device_id")
+  device            Device?         @relation(fields: [deviceId], references: [id])
+  status            String          @default("STARTED") // STARTED, CONFIRMED, EXPIRED
+  signatures        Signature[]
+  startedAt         DateTime        @default(now()) @map("started_at")
+  confirmedAt       DateTime?       @map("confirmed_at")
+
+  @@map("signature_sessions")
+}
+
+model Signature {
+  id                 String           @id @default(uuid())
+  signatureSessionId String           @map("signature_session_id")
+  session            SignatureSession @relation(fields: [signatureSessionId], references: [id])
+  signatureType      String           @map("signature_type") // ELECTRONIC, DIGITAL
+  signedHash         String           @map("signed_hash")
+  signedFilePath     String           @map("signed_file_path")
+  evidenceBundleUrl  String?          @map("evidence_bundle_url") // Added for evidence storage
+  proofBundlePath    String?          @map("proof_bundle_path")
+  signedAt           DateTime         @default(now()) @map("signed_at")
+
+  @@map("signatures")
+}
+
+model Device {
+  id                String             @id @default(uuid())
+  name              String
+  ip                String?
+  serial            String             @unique
+  type              String             // IDFACE, etc.
+  location          String?
+  active            Boolean            @default(true)
+  biometricEvents   BiometricEvent[]
+  signatureSessions SignatureSession[]
+
+  @@map("devices")
+}
+
+model BiometricEvent {
+  id             String   @id @default(uuid())
+  employeeId     String   @map("employee_id")
+  employee       Employee @relation(fields: [employeeId], references: [id])
+  deviceId       String   @map("device_id")
+  device         Device   @relation(fields: [deviceId], references: [id])
+  eventType      String   @map("event_type")
+  eventReference String?  @map("event_reference")
+  eventTime      DateTime @map("event_time")
+  rawPayload     Json?    @map("raw_payload")
+
+  @@map("biometric_events")
+}
+
+model AuditLog {
+  id           String   @id @default(uuid())
+  userId       String?  @map("user_id")
+  user         User?    @relation(fields: [userId], references: [id])
+  action       String   // CREATE, UPDATE, DELETE, SIGN, etc.
+  entityType   String   @map("entity_type")
+  entityId     String?  @map("entity_id")
+  ipAddress    String?  @map("ip_address")
+  userAgent    String?  @map("user_agent")
+  metadataJson Json?    @map("metadata_json")
+  createdAt    DateTime @default(now()) @map("created_at")
+
+  @@map("audit_logs")
+}
