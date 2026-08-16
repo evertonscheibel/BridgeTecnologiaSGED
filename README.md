@@ -8,6 +8,8 @@ Plataforma corporativa de alta performance para Gestão Eletrônica de Documento
 ![PostgreSQL](https://img.shields.io/badge/PostgreSQL-316192?style=flat&logo=postgresql&logoColor=white)
 ![Docker](https://img.shields.io/badge/docker-%230db7ed.svg?style=flat&logo=docker&logoColor=white)
 
+> Projeto de portfólio em evolução. O backend possui build e teste automatizados; a dívida de lint do frontend é mantida visível na CI até sua correção. Consulte [SECURITY.md](SECURITY.md) antes de tratar documentos ou dados reais.
+
 ## 🌟 Funcionalidades de Elite
 
 - **📄 Gestão Documental Avançada**: Módulo `documentary` para organização, versionamento e arquivamento de documentos corporativos.
